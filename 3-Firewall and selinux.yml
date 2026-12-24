@@ -48,3 +48,34 @@
           - "Firewall status: {{ firewall_status.stdout }}"
           - "Firewall enabled at boot: {{ firewall_enabled.stdout }}"
       when: firewalld_package.rc == 0
+      
+##------------------SELINUX--------------------##
+    
+       # 1. Configure persistent SELinux mode
+    - name: Set SELinux to permissive permanently
+      ansible.builtin.lineinfile:
+        path: /etc/selinux/config
+        regexp: '^SELINUX='
+        line: 'SELINUX=permissive'
+        backup: true
+
+    # 2. Apply permissive mode immediately
+    - name: Set SELinux to permissive at runtime
+      ansible.builtin.command:
+        cmd: setenforce 0
+      when: selinux_current.stdout == "Enforcing"
+
+    # 3. Verify SELinux mode
+    - name: Check SELinux mode after configuration
+      ansible.builtin.command:
+        cmd: getenforce
+      register: selinux_result
+      changed_when: false
+      failed_when: selinux_result.stdout != "Permissive"
+
+    # 4. Display final result
+    - name: Display SELinux validation
+      ansible.builtin.debug:
+        msg:
+          - "SELinux current mode: {{ selinux_result.stdout }}"
+          - "Persistent configuration: SELINUX=permissive"
