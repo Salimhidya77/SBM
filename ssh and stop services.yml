@@ -1,0 +1,60 @@
+
+---
+- name: Configure SSH and Non-required Services for Cloudera
+  hosts: all
+  become: true
+  serial: 1
+
+  tasks:
+
+    # 1. Ensure SSH is running and enabled
+    - name: Ensure SSH daemon is installed
+      ansible.builtin.package:
+        name: openssh-server
+        state: present
+
+    - name: Ensure SSH daemon is running and enabled
+      ansible.builtin.systemd:
+        name: sshd
+        state: started
+        enabled: true
+
+    # 2. Disable non-required services
+    - name: Disable non-required services
+      ansible.builtin.systemd:
+        name: "{{ item }}"
+        state: stopped
+        enabled: false
+      loop:
+        - bluetooth
+        - cups
+        - postfix
+      failed_when: false
+
+    # 3. Validate SSH
+    - name: Check SSH service status
+      ansible.builtin.command:
+        cmd: systemctl is-active sshd
+      register: ssh_status
+      changed_when: false
+      failed_when: ssh_status.stdout != "active"
+
+    - name: Display SSH status
+      ansible.builtin.debug:
+        msg: "SSH service is {{ ssh_status.stdout }}"
+
+    # 4. Validate non-required services
+    - name: Check non-required services
+      ansible.builtin.command:
+        cmd: "systemctl is-active {{ item }}"
+      loop:
+        - bluetooth
+        - cups
+        - postfix
+      register: optional_services
+      changed_when: false
+      failed_when: false
+
+    - name: Display non-required services status
+      ansible.builtin.debug:
+        var: optional_services.results
