@@ -1,0 +1,50 @@
+
+---
+- name: Configure Cloudera Firewall Prerequisites
+  hosts: all
+  become: true
+  serial: 1
+
+  tasks:
+
+    - name: Check firewalld package
+      ansible.builtin.command:
+        cmd: rpm -q firewalld
+      register: firewalld_package
+      changed_when: false
+      failed_when: false
+
+    - name: Stop firewalld service
+      ansible.builtin.systemd:
+        name: firewalld
+        state: stopped
+      when: firewalld_package.rc == 0
+
+    - name: Disable firewalld at boot
+      ansible.builtin.systemd:
+        name: firewalld
+        enabled: false
+      when: firewalld_package.rc == 0
+
+    - name: Verify firewalld is stopped
+      ansible.builtin.command:
+        cmd: systemctl is-active firewalld
+      register: firewall_status
+      changed_when: false
+      failed_when: firewall_status.stdout != "inactive"
+      when: firewalld_package.rc == 0
+
+    - name: Verify firewalld is disabled
+      ansible.builtin.command:
+        cmd: systemctl is-enabled firewalld
+      register: firewall_enabled
+      changed_when: false
+      failed_when: firewall_enabled.stdout != "disabled"
+      when: firewalld_package.rc == 0
+
+    - name: Display firewall validation
+      ansible.builtin.debug:
+        msg:
+          - "Firewall status: {{ firewall_status.stdout }}"
+          - "Firewall enabled at boot: {{ firewall_enabled.stdout }}"
+      when: firewalld_package.rc == 0
