@@ -1,0 +1,57 @@
+
+---
+- name: Disable IPv6 on CDP servers
+  hosts: all
+  become: true
+  gather_facts: false
+  serial: 1
+
+  tasks:
+
+    - name: Configure IPv6 sysctl parameters
+      ansible.builtin.lineinfile:
+        path: /etc/sysctl.conf
+        regexp: "^{{ item.key | regex_escape }}\\s*="
+        line: "{{ item.key }} = 1"
+        create: true
+        backup: true
+      loop:
+        - key: net.ipv6.conf.all.disable_ipv6
+        - key: net.ipv6.conf.default.disable_ipv6
+        - key: net.ipv6.conf.lo.disable_ipv6
+
+    - name: Apply sysctl configuration
+      ansible.builtin.command:
+        cmd: sysctl -p /etc/sysctl.conf
+      register: sysctl_result
+      changed_when: true
+
+    - name: Verify IPv6 all setting
+      ansible.builtin.command:
+        cmd: sysctl -n net.ipv6.conf.all.disable_ipv6
+      register: ipv6_all
+      changed_when: false
+      failed_when: ipv6_all.stdout | trim != "1"
+
+    - name: Verify IPv6 default setting
+      ansible.builtin.command:
+        cmd: sysctl -n net.ipv6.conf.default.disable_ipv6
+      register: ipv6_default
+      changed_when: false
+      failed_when: ipv6_default.stdout | trim != "1"
+
+    - name: Verify IPv6 loopback setting
+      ansible.builtin.command:
+        cmd: sysctl -n net.ipv6.conf.lo.disable_ipv6
+      register: ipv6_lo
+      changed_when: false
+      failed_when: ipv6_lo.stdout | trim != "1"
+
+    - name: Display IPv6 configuration
+      ansible.builtin.debug:
+        msg:
+          - "Server: {{ inventory_hostname }}"
+          - "IPv6 all: {{ ipv6_all.stdout }}"
+          - "IPv6 default: {{ ipv6_default.stdout }}"
+          - "IPv6 loopback: {{ ipv6_lo.stdout }}"
+          - "IPv6 configuration successfully applied"
