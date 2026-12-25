@@ -1,0 +1,99 @@
+
+---
+- name: Validate Network Interface Cards on CDP servers
+  hosts: all
+  become: true
+  gather_facts: false
+  serial: 1
+
+  tasks:
+
+    - name: Discover network interfaces
+      ansible.builtin.command:
+        cmd: ip -o link show
+      register: interfaces
+      changed_when: false
+
+    - name: Extract interface names
+      ansible.builtin.set_fact:
+        nic_interfaces: >-
+          {{
+            interfaces.stdout_lines
+            | map('regex_replace', '^[0-9]+: ([^:@]+).*$', '\1')
+            | reject('equalto', 'lo')
+            | list
+          }}
+
+    - name: Display network interfaces
+      ansible.builtin.debug:
+        var: nic_interfaces
+
+    - name: Get interface IP addresses
+      ansible.builtin.command:
+        cmd: ip -br addr
+      register: nic_ip
+      changed_when: false
+
+    - name: Get NIC driver and firmware
+      ansible.builtin.command:
+        argv:
+          - ethtool
+          - -i
+          - "{{ item }}"
+      loop: "{{ nic_interfaces }}"
+      register: nic_driver
+      changed_when: false
+      failed_when: false
+
+    - name: Get NIC speed and duplex
+      ansible.builtin.command:
+        argv:
+          - ethtool
+          - "{{ item }}"
+      loop: "{{ nic_interfaces }}"
+      register: nic_speed
+      changed_when: false
+      failed_when: false
+
+    - name: Get NIC statistics
+      ansible.builtin.command:
+        argv:
+          - ethtool
+          - -S
+          - "{{ item }}"
+      loop: "{{ nic_interfaces }}"
+      register: nic_stats
+      changed_when: false
+      failed_when: false
+
+    - name: Display IP addresses
+      ansible.builtin.debug:
+        var: nic_ip.stdout_lines
+
+    - name: Display driver and firmware information
+      ansible.builtin.debug:
+        var: nic_driver.results
+
+    - name: Display speed duplex and link status
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }}:
+          {{ item.stdout_lines |
+             select('match', '^(Speed|Duplex|Link detected):') | list }}
+      loop: "{{ nic_speed.results }}"
+
+    - name: Display collision counters
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }}:
+          {{ item.stdout_lines |
+             select('search', '(?i)collision') | list }}
+      loop: "{{ nic_stats.results }}"
+
+    - name: Display drop and error counters
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.item }}:
+          {{ item.stdout_lines |
+             select('search', '(?i)(drop|error|crc|overrun|miss)') | list }}
+      loop: "{{ nic_stats.results }}"
