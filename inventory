@@ -1,0 +1,53 @@
+[cdp_master]
+cdp-master01 ansible_host=<IP>
+cdp-master02 ansible_host=<IP>
+cdp-master03 ansible_host=<IP>
+
+[cdp_worker]
+cdp-worker01 ansible_host=<IP>
+cdp-worker02 ansible_host=<IP>
+cdp-worker03 ansible_host=<IP>
+cdp-worker04 ansible_host=<IP>
+cdp-worker05 ansible_host=<IP>
+cdp-worker06 ansible_host=<IP>
+cdp-worker07 ansible_host=<IP>
+cdp-worker08 ansible_host=<IP>
+
+[edge]
+edge01 ansible_host=<IP>
+edge02 ansible_host=<IP>
+
+[utility]
+utility01 ansible_host=<IP>
+utility02 ansible_host=<IP>
+
+[ozone_master]
+ozone-master01 ansible_host=<IP>
+ozone-master02 ansible_host=<IP>
+ozone-master03 ansible_host=<IP>
+
+[ozone_data]
+ozone-data01 ansible_host=<IP>
+ozone-data02 ansible_host=<IP>
+
+[kms]
+kms01 ansible_host=<IP>
+kms02 ansible_host=<IP>
+
+[control_plane]
+control-plane01 ansible_host=<IP>
+control-plane02 ansible_host=<IP>
+control-plane03 ansible_host=<IP>
+
+[cde_cdw]
+cde-cdw01 ansible_host=<IP>
+cde-cdw02 ansible_host=<IP>
+cde-cdw03 ansible_host=<IP>
+
+[dbs]
+db01 ansible_host=<IP>
+db02 ansible_host=<IP>
+
+[all:vars]
+ansible_user=ansible
+ansible_become=true
