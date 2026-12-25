@@ -1,0 +1,25 @@
+
+---
+- name: Configure DNS on all 30 RHEL servers
+  hosts: all
+  become: true
+  gather_facts: false
+  serial: 1
+
+  vars:
+    dns_servers:
+      - 192.168.1.10
+      - 192.168.1.11
+
+  tasks:
+    - name: Configure DNS nameservers
+      ansible.builtin.copy:
+        dest: /etc/resolv.conf
+        content: |
+          search example.com
+          nameserver {{ dns_servers[0] }}
+          nameserver {{ dns_servers[1] }}
+        owner: root
+        group: root
+        mode: '0644'
+        backup: true
