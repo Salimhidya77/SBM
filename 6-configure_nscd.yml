@@ -1,0 +1,70 @@
+
+---
+- name: Configure NSCD on CDP servers
+  hosts: cdp_servers
+  become: true
+  gather_facts: true
+  serial: 1
+
+  tasks:
+
+    - name: Check if SSSD is active
+      ansible.builtin.command:
+        cmd: systemctl is-active sssd
+      register: sssd_status
+      changed_when: false
+      failed_when: false
+
+    - name: Check if NSCD package is installed
+      ansible.builtin.command:
+        cmd: rpm -q nscd
+      register: nscd_package
+      changed_when: false
+      failed_when: false
+
+    - name: Install NSCD package
+      ansible.builtin.dnf:
+        name: nscd
+        state: present
+      when: nscd_package.rc != 0
+
+    - name: Configure NSCD cache settings
+      ansible.builtin.blockinfile:
+        path: /etc/nscd.conf
+        marker: "# {mark} ANSIBLE MANAGED NSCD SETTINGS"
+        block: |
+          enable-cache hosts yes
+          enable-cache passwd no
+          enable-cache group no
+          enable-cache netgroup no
+          enable-cache services no
+        backup: true
+
+    - name: Enable and start NSCD
+      ansible.builtin.systemd:
+        name: nscd
+        enabled: true
+        state: started
+
+    - name: Check NSCD service status
+      ansible.builtin.command:
+        cmd: systemctl is-active nscd
+      register: nscd_status
+      changed_when: false
+      failed_when: nscd_status.stdout != "active"
+
+    - name: Check NSCD enabled status
+      ansible.builtin.command:
+        cmd: systemctl is-enabled nscd
+      register: nscd_enabled
+      changed_when: false
+      failed_when: nscd_enabled.stdout != "enabled"
+
+    - name: Display NSCD configuration result
+      ansible.builtin.debug:
+        msg:
+          - "Server: {{ inventory_hostname }}"
+          - "SSSD status: {{ sssd_status.stdout }}"
+          - "NSCD status: {{ nscd_status.stdout }}"
+          - "NSCD enabled: {{ nscd_enabled.stdout }}"
+          - "NSCD caching configured for hosts only"
