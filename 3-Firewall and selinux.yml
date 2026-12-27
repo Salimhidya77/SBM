@@ -1,12 +1,10 @@
 
 ---
-- name: Configure Cloudera Firewall Prerequisites
+- name: Configure Cloudera Firewall and SELinux Prerequisites
   hosts: all
   become: true
-  serial: 1
-
   tasks:
-
+    #  FIREWALL CONFIGURATION
     - name: Check firewalld package
       ansible.builtin.command:
         cmd: rpm -q firewalld
@@ -48,24 +46,33 @@
           - "Firewall status: {{ firewall_status.stdout }}"
           - "Firewall enabled at boot: {{ firewall_enabled.stdout }}"
       when: firewalld_package.rc == 0
-      
-##------------------SELINUX--------------------##
+
+    - name: Display when firewalld is not installed
+      ansible.builtin.debug:
+        msg: "firewalld package is not installed"
+      when: firewalld_package.rc != 0
+
+    #  SELINUX CONFIGURATION
     
-       # 1. Configure persistent SELinux mode
-    - name: Set SELinux to permissive permanently
+
+    - name: Check current SELinux mode
+      ansible.builtin.command:
+        cmd: getenforce
+      register: selinux_current
+      changed_when: false
+
+    - name: Configure persistent SELinux mode
       ansible.builtin.lineinfile:
         path: /etc/selinux/config
         regexp: '^SELINUX='
         line: 'SELINUX=permissive'
         backup: true
 
-    # 2. Apply permissive mode immediately
     - name: Set SELinux to permissive at runtime
       ansible.builtin.command:
         cmd: setenforce 0
       when: selinux_current.stdout == "Enforcing"
 
-    # 3. Verify SELinux mode
     - name: Check SELinux mode after configuration
       ansible.builtin.command:
         cmd: getenforce
@@ -73,9 +80,10 @@
       changed_when: false
       failed_when: selinux_result.stdout != "Permissive"
 
-    # 4. Display final result
     - name: Display SELinux validation
       ansible.builtin.debug:
         msg:
+          - "SELinux previous mode: {{ selinux_current.stdout }}"
           - "SELinux current mode: {{ selinux_result.stdout }}"
           - "Persistent configuration: SELINUX=permissive"
+
