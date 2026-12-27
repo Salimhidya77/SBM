@@ -90,7 +90,7 @@
              select('search', '(?i)collision') | list }}
       loop: "{{ nic_stats.results }}"
 
-    - name: Display drop and error counters
+    - name: Display drop and_error counters
       ansible.builtin.debug:
         msg: >-
           {{ item.item }}:
