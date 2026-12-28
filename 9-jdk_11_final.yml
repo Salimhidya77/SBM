@@ -1,0 +1,63 @@
+---
+- name: Install and Validate OpenJDK 11 for CDP Cluster
+  hosts: dev
+  become: true
+  tasks:
+
+    #  CHECK OPERATING SYSTEM ARCHITECTURE
+
+    - name: Verify server architecture is 64-bit
+      ansible.builtin.assert:
+        that:
+          - ansible_architecture == "x86_64"
+        success_msg: "Server architecture is 64-bit"
+        fail_msg: "Unsupported architecture: {{ ansible_architecture }}"
+
+    #  INSTALL OPENJDK 11
+
+    - name: Install OpenJDK 11 packages
+      ansible.builtin.dnf:
+        name:
+          - java-11-openjdk
+          - java-11-openjdk-devel
+        state: present
+
+    #  VERIFY JAVA VERSION
+
+    - name: Check installed Java version
+      ansible.builtin.command:
+        cmd: java -version
+      register: java_version
+      changed_when: false
+
+    - name: Validate Java major version is 11
+      ansible.builtin.assert:
+        that:
+          - "'version \"11.' in java_version.stderr"
+        success_msg: "OpenJDK 11 is installed and active"
+        fail_msg: "Java 11 is not the active Java version"
+
+    #  VERIFY JAVA COMPILER
+
+    - name: Check Java compiler version
+      ansible.builtin.command:
+        cmd: javac -version
+      register: javac_version
+      changed_when: false
+
+    - name: Validate Java compiler version
+      ansible.builtin.assert:
+        that:
+          - "'11.' in javac_version.stderr or '11.' in javac_version.stdout"
+        success_msg: "Java compiler JDK 11 is available"
+        fail_msg: "Java compiler is not JDK 11"
+
+    #  DISPLAY FINAL RESULTS
+
+    - name: Display Java installation results
+      ansible.builtin.debug:
+        msg:
+          - "Server: {{ inventory_hostname }}"
+          - "Architecture: {{ ansible_architecture }}"
+          - "Java version: {{ java_version.stderr }}"
+          - "Java compiler: {{ javac_version.stderr | default(javac_version.stdout) }}"
